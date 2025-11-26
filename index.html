@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Evehx Rio (Cloud)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        /* CSS OTIMIZADO */
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+
+        /* Header */
+        .header { display: flex; justify-content: space-between; border-bottom: 3px solid #C5A470; padding-bottom: 15px; margin-bottom: 25px; }
+        .header h1 { color: #0A2342; margin: 0; font-size: 1.6rem; text-transform: uppercase; }
+        .brand h2 { margin: 0; color: #0A2342; font-size: 1.4rem; text-align: right; }
+        .brand span { color: #C5A470; font-weight: bold; font-size: 0.9rem; letter-spacing: 1px; display: block; text-align: right; }
+
+        /* KPIs */
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px; }
+        .kpi-card { padding: 15px; border-radius: 8px; border: 1px solid #eee; border-left: 5px solid #ccc; background: white; }
+        .kpi-card h4 { margin: 0; font-size: 0.8rem; color: #666; text-transform: uppercase; }
+        .kpi-card .val { font-size: 1.5rem; font-weight: 800; color: #0A2342; margin-top: 5px; }
+        .kpi-gold { border-left-color: #C5A470; }
+        .kpi-green { border-left-color: #28a745; }
+        .kpi-red { border-left-color: #dc3545; }
+
+        /* Form */
+        .section-box { background: #fafafa; padding: 15px; border-radius: 8px; border: 1px solid #e0e0e0; margin-bottom: 15px; }
+        .section-label { background: #0A2342; color: #C5A470; padding: 2px 10px; font-size: 0.75rem; font-weight: bold; border-radius: 3px; display: inline-block; margin-bottom: 10px;}
+        .row { display: flex; gap: 15px; flex-wrap: wrap; }
+        .col { flex: 1; min-width: 200px; }
+        
+        label { display: block; font-size: 0.85rem; font-weight: 600; color: #0A2342; margin-bottom: 5px; }
+        input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        input:focus { border-color: #C5A470; outline: none; }
+
+        .bg-evehx { background-color: #fdfbf7; border: 1px solid #eaddc5; }
+        .bg-conc { background-color: #fff5f5; border: 1px solid #fadbd8; }
+
+        /* Resultado */
+        .result-panel { background: #e9ecef; padding: 15px; border-radius: 8px; text-align: center; margin-top: 10px; display: flex; justify-content: center; gap: 30px; align-items: center; border: 1px solid #dee2e6; }
+        .status-badge { font-size: 1.2rem; font-weight: 900; padding: 5px 20px; border-radius: 4px; background: white; border: 2px solid #ccc; min-width: 150px; display: inline-block; }
+
+        /* Botões */
+        .actions { margin-top: 20px; text-align: right; }
+        button { padding: 12px 30px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; }
+        .btn-save { background: #0A2342; color: #C5A470; }
+        .btn-save:hover { background: #001f3f; }
+        .btn-clear { background: #6c757d; color: white; margin-right: 10px; }
+
+        /* Charts & Table */
+        .charts-area { display: flex; gap: 20px; margin-top: 40px; flex-wrap: wrap; }
+        .chart-card { flex: 1; background: white; padding: 15px; border-radius: 8px; border: 1px solid #eee; min-width: 300px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+
+        .table-area { margin-top: 40px; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; min-width: 800px; }
+        th { background: #0A2342; color: #C5A470; padding: 10px; text-align: left; font-size: 0.85rem; }
+        td { padding: 10px; border-bottom: 1px solid #eee; font-size: 0.9rem; }
+        .badge { padding: 4px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; }
+        .badge-win { background: #d4edda; color: #155724; }
+        .badge-loss { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>Painel Estratégico</h1>
+        <div class="brand">
+            <h2>EVEHX RIO</h2>
+            <span>ENGENHARIA</span>
+        </div>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card kpi-gold">
+            <h4>Média Desc. Evehx</h4>
+            <div class="val" id="kpiEvehx">...</div>
+        </div>
+        <div class="kpi-card kpi-green">
+            <h4>Média Desc. Vencedor</h4>
+            <div class="val" id="kpiVencedor">...</div>
+        </div>
+        <div class="kpi-card kpi-red">
+            <h4>Gap Competitivo</h4>
+            <div class="val" id="kpiGap">...</div>
+        </div>
+    </div>
+
+    <form id="formLic">
+        <div class="section-box">
+            <span class="section-label">DADOS DO EDITAL</span>
+            <div class="row">
+                <div class="col"><label>Órgão</label><input type="text" id="orgao"></div>
+                <div class="col"><label>Nº Licitação</label><input type="text" id="numero"></div>
+                <div class="col"><label>Data</label><input type="date" id="data"></div>
+            </div>
+            <div class="row" style="margin-top:10px">
+                <div class="col"><label>Objeto</label><input type="text" id="objeto"></div>
+                <div class="col"><label>Valor Estimado (R$)</label>
+                    <input type="text" id="valorEstimado" placeholder="0,00" onkeyup="maskMoney(this)" onblur="calcTrigger()">
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col section-box bg-evehx">
+                <span class="section-label" style="background:#C5A470; color:#0A2342">EVEHX RIO</span>
+                <label>Desconto (%)</label>
+                <input type="text" id="descE" placeholder="0,00%" onkeyup="maskPercent(this)" oninput="calcByDesc('E')">
+                <label style="margin-top:10px">Valor Final (R$)</label>
+                <input type="text" id="valE" placeholder="R$ 0,00" onkeyup="maskMoney(this)" oninput="calcByVal('E')">
+            </div>
+            <div class="col section-box bg-conc">
+                <span class="section-label" style="background:#dc3545; color:white">CONCORRENTE</span>
+                <label>Desconto (%)</label>
+                <input type="text" id="descC" placeholder="0,00%" onkeyup="maskPercent(this)" oninput="calcByDesc('C')">
+                <label style="margin-top:10px">Valor Final (R$)</label>
+                <input type="text" id="valC" placeholder="R$ 0,00" onkeyup="maskMoney(this)" oninput="calcByVal('C')">
+            </div>
+        </div>
+
+        <div class="result-panel">
+            <div><strong>DIFERENÇA:</strong> <span id="lblDif">R$ 0,00</span></div>
+            <div><strong>SITUAÇÃO:</strong> <span id="lblSit" class="status-badge">...</span></div>
+        </div>
+
+        <div class="actions">
+            <button type="button" class="btn-clear" onclick="limpar()">Limpar</button>
+            <button type="button" class="btn-save" id="btnSalvar" onclick="salvarNoBanco()">SALVAR NA NUVEM</button>
+        </div>
+    </form>
+
+    <div class="charts-area">
+        <div class="chart-card">
+            <h4 style="text-align:center; color:#0A2342">Comparativo (%)</h4>
+            <canvas id="chartLine"></canvas>
+        </div>
+        <div class="chart-card">
+            <h4 style="text-align:center; color:#0A2342">Win Rate</h4>
+            <canvas id="chartPie"></canvas>
+        </div>
+    </div>
+
+    <div class="table-area">
+        <table id="tabela">
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Órgão / Licitação</th>
+                    <th>Estimado</th>
+                    <th>Evehx (R$)</th>
+                    <th>Vencedor (R$)</th>
+                    <th>Status</th>
+                    <th>Ação</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td colspan="7" style="text-align:center">Carregando dados da nuvem...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // =========================================================
+    // 1. CONFIGURAÇÃO DO SUPABASE (COLE SUAS CHAVES AQUI)
+    // =========================================================
+    const SUPABASE_URL = 'https://ltegwnirwryvyttmargq.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx0ZWd3bmlyd3J5dnl0dG1hcmdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQxNDQyMTIsImV4cCI6MjA3OTcyMDIxMn0.tAGpePvNvN8r3MSMVxYrvv1TUe-vVdcJa3qEsOiPgWs';
+    
+    // Inicializa o cliente Supabase
+    const supabase = showClientError() || supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    function showClientError() {
+        if(SUPABASE_URL.includes('SUA_URL')) {
+            alert("ATENÇÃO: Você precisa editar o arquivo HTML e colar as chaves do Supabase nas linhas 188 e 189!");
+            return true;
+        }
+        return false;
+    }
+
+    // =========================================================
+    // 2. LÓGICA DE DADOS (CLOUD)
+    // =========================================================
+    let localData = []; // Cache local para gráficos e KPIs
+
+    // Carregar dados ao abrir
+    window.onload = async function() {
+        await carregarDados();
+    };
+
+    async function carregarDados() {
+        // SELECT * FROM licitacoes ORDER BY data_certame DESC
+        const { data, error } = await supabase
+            .from('licitacoes')
+            .select('*')
+            .order('data_certame', { ascending: false });
+
+        if (error) {
+            console.error('Erro ao carregar:', error);
+            alert('Erro ao conectar com o banco de dados.');
+        } else {
+            localData = data;
+            renderizarTabela(data);
+            atualizarDashboard(data);
+        }
+    }
+
+    async function salvarNoBanco() {
+        const btn = document.getElementById('btnSalvar');
+        btn.innerText = "Salvando...";
+        btn.disabled = true;
+
+        const obj = {
+            orgao: document.getElementById('orgao').value,
+            numero_licitacao: document.getElementById('numero').value,
+            data_certame: document.getElementById('data').value,
+            objeto: document.getElementById('objeto').value,
+            valor_estimado: toFloat(document.getElementById('valorEstimado').value),
+            valor_evehx: toFloat(document.getElementById('valE').value),
+            desc_evehx: toFloat(document.getElementById('descE').value),
+            valor_conc: toFloat(document.getElementById('valC').value),
+            desc_conc: toFloat(document.getElementById('descC').value),
+            status: document.getElementById('lblSit').innerText
+        };
+
+        if(obj.valor_estimado === 0) {
+            alert("Preencha o Valor Estimado.");
+            btn.innerText = "SALVAR NA NUVEM";
+            btn.disabled = false;
+            return;
+        }
+
+        // INSERT INTO licitacoes ...
+        const { error } = await supabase.from('licitacoes').insert([obj]);
+
+        if (error) {
+            alert("Erro ao salvar: " + error.message);
+        } else {
+            alert("Registro salvo na nuvem com sucesso!");
+            limpar();
+            carregarDados(); // Recarrega para mostrar na tabela
+        }
+        
+        btn.innerText = "SALVAR NA NUVEM";
+        btn.disabled = false;
+    }
+
+    async function deletar(id) {
+        if(confirm("Tem certeza que deseja apagar este registro do banco de dados?")) {
+            const { error } = await supabase.from('licitacoes').delete().eq('id', id);
+            if(error) alert("Erro ao deletar");
+            else carregarDados();
+        }
+    }
+
+    // =========================================================
+    // 3. RENDERIZAÇÃO
+    // =========================================================
+    function renderizarTabela(dados) {
+        const tbody = document.querySelector('#tabela tbody');
+        tbody.innerHTML = '';
+
+        if(dados.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center">Nenhum registro encontrado.</td></tr>';
+            return;
+        }
+
+        dados.forEach(item => {
+            let badge = item.status === 'GANHAMOS' ? 'badge-win' : 'badge-loss';
+            let row = `<tr>
+                <td>${item.data_certame ? item.data_certame.split('-').reverse().join('/') : '-'}</td>
+                <td><b>${item.orgao}</b><br><small>${item.numero_licitacao}</small></td>
+                <td>R$ ${toMoney(item.valor_estimado)}</td>
+                <td>R$ ${toMoney(item.valor_evehx)}<br><small>${toMoney(item.desc_evehx)}%</small></td>
+                <td>R$ ${toMoney(item.valor_conc)}<br><small>${toMoney(item.desc_conc)}%</small></td>
+                <td><span class="badge ${badge}">${item.status}</span></td>
+                <td><button onclick="deletar(${item.id})" style="background:transparent; border:1px solid #dc3545; color:#dc3545; padding:5px 10px;">Excluir</button></td>
+            </tr>`;
+            tbody.innerHTML += row;
+        });
+    }
+
+    // =========================================================
+    // 4. KPIS E GRÁFICOS
+    // =========================================================
+    let cLine = null, cPie = null;
+
+    function atualizarDashboard(dados) {
+        if(!dados || dados.length === 0) return;
+
+        // KPIs
+        let sumDE = 0, sumDV = 0;
+        dados.forEach(i => {
+            sumDE += i.desc_evehx;
+            sumDV += (i.status === 'GANHAMOS') ? i.desc_evehx : i.desc_conc;
+        });
+        
+        let avgE = sumDE / dados.length;
+        let avgV = sumDV / dados.length;
+        let gap = avgV - avgE;
+
+        document.getElementById('kpiEvehx').innerText = toMoney(avgE) + "%";
+        document.getElementById('kpiVencedor').innerText = toMoney(avgV) + "%";
+        let elGap = document.getElementById('kpiGap');
+        elGap.innerText = (gap > 0 ? "+" : "") + toMoney(gap) + "%";
+        elGap.style.color = gap > 0 ? "#dc3545" : "#28a745";
+
+        // Gráficos
+        const ultimos = dados.slice(0, 10).reverse(); // Supabase traz desc, invertemos p/ grafico
+        
+        // Linha
+        const ctxL = document.getElementById('chartLine').getContext('2d');
+        if(cLine) cLine.destroy();
+        cLine = new Chart(ctxL, {
+            type: 'line',
+            data: {
+                labels: ultimos.map(d => d.data_certame ? d.data_certame.substring(5) : 'ND'),
+                datasets: [
+                    { label: 'Evehx %', data: ultimos.map(d => d.desc_evehx), borderColor: '#C5A470', tension: 0.2 },
+                    { label: 'Concorrente %', data: ultimos.map(d => d.desc_conc), borderColor: '#0A2342', borderDash:[5,5], tension: 0.2 }
+                ]
+            }
+        });
+
+        // Pizza
+        let wins = dados.filter(d => d.status === 'GANHAMOS').length;
+        let loss = dados.filter(d => d.status !== 'GANHAMOS').length;
+        
+        const ctxP = document.getElementById('chartPie').getContext('2d');
+        if(cPie) cPie.destroy();
+        cPie = new Chart(ctxP, {
+            type: 'doughnut',
+            data: {
+                labels: ['Vitórias', 'Derrotas'],
+                datasets: [{ data: [wins, loss], backgroundColor: ['#28a745', '#dc3545'] }]
+            }
+        });
+    }
+
+    // =========================================================
+    // 5. CÁLCULOS E HELPERS
+    // =========================================================
+    function toFloat(v) { 
+        if(!v) return 0;
+        return parseFloat(v.toString().replace("R$", "").replace("%","").replace(/\./g,"").replace(",",".")); 
+    }
+    function toMoney(v) { return v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+
+    function maskMoney(el) {
+        let v = el.value.replace(/\D/g, "");
+        v = (v/100).toFixed(2) + "";
+        v = v.replace(".", ",");
+        v = v.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+        el.value = "R$ " + v;
+    }
+    function maskPercent(el) {
+        let v = el.value.replace(/\D/g, "");
+        v = (v/100).toFixed(2) + "";
+        v = v.replace(".", ",");
+        el.value = v + "%";
+    }
+
+    function calcByDesc(who) {
+        let est = toFloat(document.getElementById('valorEstimado').value);
+        if(!est) return;
+        let idD = who==='E'?'descE':'descC';
+        let idV = who==='E'?'valE':'valC';
+        
+        let d = toFloat(document.getElementById(idD).value);
+        let val = est * (1 - (d/100));
+        document.getElementById(idV).value = "R$ " + toMoney(val);
+        checkSit();
+    }
+
+    function calcByVal(who) {
+        let est = toFloat(document.getElementById('valorEstimado').value);
+        if(!est) return;
+        let idD = who==='E'?'descE':'descC';
+        let idV = who==='E'?'valE':'valC';
+        
+        let val = toFloat(document.getElementById(idV).value);
+        let d = ((est - val)/est)*100;
+        document.getElementById(idD).value = toMoney(d) + "%";
+        checkSit();
+    }
+
+    function calcTrigger() {
+        if(document.getElementById('valE').value) calcByVal('E');
+    }
+
+    function checkSit() {
+        let vE = toFloat(document.getElementById('valE').value);
+        let vC = toFloat(document.getElementById('valC').value);
+        let lbS = document.getElementById('lblSit');
+        let lbD = document.getElementById('lblDif');
+
+        if(vE > 0 && vC > 0) {
+            lbD.innerText = "R$ " + toMoney(Math.abs(vE - vC));
+            if(vE < vC) { lbS.innerText="GANHAMOS"; lbS.style.color="green"; lbS.style.borderColor="green"; }
+            else if (vE > vC) { lbS.innerText="PERDEMOS"; lbS.style.color="red"; lbS.style.borderColor="red"; }
+            else { lbS.innerText="EMPATE"; lbS.style.color="orange"; }
+        }
+    }
+
+    function limpar() {
+        document.getElementById('formLic').reset();
+        document.getElementById('lblSit').innerText = "...";
+        document.getElementById('lblSit').style.color = "black";
+        document.getElementById('lblSit').style.borderColor = "#ccc";
+        document.getElementById('lblDif').innerText = "R$ 0,00";
+    }
+</script>
+
+</body>
+</html>
